@@ -1,0 +1,2623 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>تحدي القوس والنجاح - الدولاب ورمي الدمية</title>
+    <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap');
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Cairo', sans-serif;
+        }
+
+        body {
+            background: #05080f;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 460px;
+            height: 100vh;
+            max-height: 860px;
+            background: #0b1324;
+            overflow: hidden;
+            box-shadow: 0 25px 70px rgba(0,0,0,0.95);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* Top Pro Arena HUD */
+        .arena-hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 12;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .hud-bar {
+            width: 100%;
+            display: flex;
+            align-items: stretch;
+            justify-content: space-between;
+            background: rgba(10, 15, 28, 0.9);
+            border-bottom: 2px solid rgba(255,255,255,0.15);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.65);
+        }
+
+        .player-panel {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            color: #fff;
+        }
+
+        .panel-blue {
+            background: linear-gradient(90deg, #1d4ed8 0%, #1e3a8a 100%);
+            border-bottom: 3px solid #4ade80;
+        }
+
+        .panel-red {
+            background: linear-gradient(270deg, #b91c1c 0%, #7f1d1d 100%);
+            border-bottom: 3px solid #f87171;
+            flex-direction: row-reverse;
+            text-align: left;
+        }
+
+        .avatar-box {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: #0f172a;
+            border: 2px solid #fbbf24;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 20px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.4);
+            flex-shrink: 0;
+        }
+
+        .player-info {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.15;
+            overflow: hidden;
+        }
+
+        .player-name {
+            font-size: 12px;
+            font-weight: 800;
+            color: #e2e8f0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .player-score {
+            font-size: 19px;
+            font-weight: 900;
+            color: #ffffff;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .hud-center-box {
+            width: 96px;
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            border-left: 1.5px solid rgba(255,255,255,0.18);
+            border-right: 1.5px solid rgba(255,255,255,0.18);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 4px;
+            color: #fff;
+        }
+
+        .hud-center-title {
+            font-size: 10.5px;
+            color: #94a3b8;
+            font-weight: 800;
+        }
+
+        .hud-center-val {
+            font-size: 20px;
+            font-weight: 900;
+            color: #ffffff;
+            line-height: 1.1;
+        }
+
+        .distance-strip {
+            background: linear-gradient(90deg, transparent, rgba(15, 23, 42, 0.92) 20%, rgba(15, 23, 42, 0.92) 80%, transparent);
+            color: #fde047;
+            font-size: 12px;
+            font-weight: 900;
+            padding: 3px 26px;
+            letter-spacing: 0.4px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+        }
+
+        .turn-pill {
+            margin-top: 4px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1.5px solid rgba(255,255,255,0.22);
+            color: #fff;
+            padding: 4px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 800;
+            backdrop-filter: blur(6px);
+        }
+
+        .turn-pill.opponent-turn {
+            border-color: #f59e0b;
+            color: #fde68a;
+        }
+
+        .shots-dots-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 4px;
+        }
+
+        .shots-dots {
+            display: flex;
+            gap: 5px;
+            background: rgba(10, 15, 28, 0.78);
+            padding: 3px 9px;
+            border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.15);
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #475569;
+            border: 1.5px solid #e2e8f0;
+            transition: all 0.3s;
+        }
+
+        .dot.pass { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+        .dot.fail { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+
+        /* Left Side Wind Widget */
+        .side-wind-card {
+            position: absolute;
+            left: 12px;
+            top: 145px;
+            width: 76px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1.5px solid rgba(255,255,255,0.2);
+            border-radius: 14px;
+            padding: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 11;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+
+        .wind-dial-box {
+            width: 52px;
+            height: 44px;
+            border-radius: 10px;
+            background: linear-gradient(180deg, #38bdf8, #0284c7);
+            border: 2px solid #bae6fd;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .wind-arrow-svg {
+            width: 30px;
+            height: 30px;
+            transition: transform 0.3s;
+        }
+
+        .wind-text-row {
+            font-size: 11px;
+            font-weight: 900;
+            color: #4ade80;
+            direction: ltr;
+        }
+
+        .wind-sub-row {
+            font-size: 10px;
+            font-weight: 800;
+            color: #cbd5e1;
+            margin-top: 2px;
+        }
+
+        /* Bottom Corner Controls */
+        .bottom-controls {
+            position: absolute;
+            bottom: 16px;
+            left: 14px;
+            right: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 15;
+            pointer-events: none;
+        }
+
+        .square-btn {
+            width: 46px;
+            height: 46px;
+            background: rgba(255, 255, 255, 0.92);
+            border-radius: 12px;
+            border: 2px solid #cbd5e1;
+            box-shadow: 0 6px 16px rgba(0,0,0,0.45);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            pointer-events: auto;
+            font-size: 20px;
+            font-weight: 900;
+            color: #0f172a;
+            transition: transform 0.15s;
+        }
+
+        .square-btn:active { transform: scale(0.92); }
+
+        /* Text Scolding / Praise Banner (Visual Only - No Voice TTS) */
+        .study-alert {
+            position: absolute;
+            top: 26%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.85);
+            background: linear-gradient(135deg, #7f1d1d, #dc2626);
+            color: #ffffff;
+            border: 2.5px solid #fef08a;
+            padding: 12px 20px;
+            border-radius: 16px;
+            font-size: 16px;
+            font-weight: 900;
+            text-align: center;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.75);
+            z-index: 30;
+            width: 86%;
+            max-width: 350px;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .study-alert.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .study-alert.pass-toast {
+            background: linear-gradient(135deg, #14532d, #16a34a);
+            border-color: #bbf7d0;
+        }
+
+        /* Modals */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(5, 10, 20, 0.86);
+            backdrop-filter: blur(8px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+            padding: 14px;
+            overflow-y: auto;
+        }
+
+        .modal-card {
+            background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+            border-radius: 24px;
+            padding: 20px 16px;
+            width: 100%;
+            max-width: 390px;
+            text-align: center;
+            box-shadow: 0 25px 55px rgba(0,0,0,0.7);
+            border: 2px solid #cbd5e1;
+            animation: popIn 0.28s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.86); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .edu-badge {
+            display: inline-block;
+            background: #dbeafe;
+            color: #1e40af;
+            border: 1px solid #93c5fd;
+            font-size: 11.5px;
+            font-weight: 800;
+            padding: 3px 12px;
+            border-radius: 20px;
+            margin-bottom: 5px;
+        }
+
+        .modal-title {
+            font-size: 22px;
+            font-weight: 900;
+            color: #0f172a;
+            margin-bottom: 4px;
+        }
+
+        .modal-sub {
+            font-size: 12.5px;
+            color: #475569;
+            margin-bottom: 12px;
+            line-height: 1.45;
+        }
+
+        .section-label {
+            font-size: 12.5px;
+            font-weight: 900;
+            color: #1e293b;
+            text-align: right;
+            margin-bottom: 6px;
+        }
+
+        .game-type-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .type-card {
+            border: 2px solid #cbd5e1;
+            background: #ffffff;
+            border-radius: 14px;
+            padding: 10px 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .type-card.active {
+            border-color: #1d4ed8;
+            background: #eff6ff;
+            box-shadow: 0 4px 12px rgba(29, 78, 216, 0.18);
+        }
+
+        .type-icon { font-size: 22px; }
+        .type-name { font-size: 13.5px; font-weight: 900; color: #0f172a; }
+        .type-hint { font-size: 10.5px; font-weight: 700; color: #64748b; }
+
+        .mode-tabs {
+            display: flex;
+            background: #e2e8f0;
+            padding: 4px;
+            border-radius: 14px;
+            margin-bottom: 12px;
+            gap: 4px;
+        }
+
+        .mode-tab {
+            flex: 1;
+            padding: 8px 6px;
+            border: none;
+            border-radius: 11px;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            background: transparent;
+            color: #475569;
+            transition: all 0.2s;
+        }
+
+        .mode-tab.active {
+            background: #0f172a;
+            color: #ffffff;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.25);
+        }
+
+        .online-panel {
+            background: #f8fafc;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 15px;
+            padding: 10px;
+            margin-bottom: 12px;
+            text-align: right;
+        }
+
+        .input-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .input-row span {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #1e293b;
+            min-width: 50px;
+        }
+
+        .input-row input {
+            flex: 1;
+            padding: 7px 10px;
+            border-radius: 10px;
+            border: 1.5px solid #cbd5e1;
+            font-size: 13.5px;
+            font-weight: 700;
+            outline: none;
+            background: #fff;
+        }
+
+        .btn-create-link {
+            width: 100%;
+            padding: 10px;
+            border: none;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 800;
+            color: #fff;
+            background: linear-gradient(135deg, #16a34a, #15803d);
+            cursor: pointer;
+        }
+
+        .invite-link-box {
+            background: #eff6ff;
+            border: 1.5px dashed #3b82f6;
+            border-radius: 12px;
+            padding: 10px;
+            text-align: center;
+            margin-top: 8px;
+        }
+
+        .invite-url-input {
+            width: 100%;
+            padding: 6px 8px;
+            border: 1px solid #93c5fd;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #1e3a8a;
+            font-size: 11px;
+            font-weight: 700;
+            direction: ltr;
+            text-align: center;
+            margin: 5px 0 8px 0;
+            outline: none;
+        }
+
+        /* Dedicated Share Buttons: WhatsApp, Telegram, Copy Link Only */
+        .share-btns-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .share-social-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+
+        .btn-whatsapp {
+            background: #25D366;
+            color: #ffffff;
+            border: none;
+            padding: 8px 6px;
+            border-radius: 9px;
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            box-shadow: 0 3px 8px rgba(37, 211, 102, 0.3);
+        }
+
+        .btn-telegram {
+            background: #0088cc;
+            color: #ffffff;
+            border: none;
+            padding: 8px 6px;
+            border-radius: 9px;
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            box-shadow: 0 3px 8px rgba(0, 136, 204, 0.3);
+        }
+
+        .copy-btn {
+            width: 100%;
+            background: #1e293b;
+            color: #fff;
+            border: none;
+            padding: 7px 10px;
+            border-radius: 9px;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .status-msg {
+            font-size: 12px;
+            font-weight: 800;
+            color: #0f172a;
+            text-align: center;
+            margin-top: 7px;
+        }
+
+        .level-btn {
+            width: 100%;
+            padding: 11px 14px;
+            margin-bottom: 8px;
+            border: none;
+            border-radius: 14px;
+            font-size: 15px;
+            font-weight: 800;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: transform 0.15s;
+            box-shadow: 0 5px 14px rgba(0,0,0,0.18);
+        }
+
+        .level-btn:active { transform: scale(0.97); }
+        .lvl-easy { background: linear-gradient(135deg, #15803d, #16a34a); }
+        .lvl-med  { background: linear-gradient(135deg, #b45309, #d97706); }
+        .lvl-hard { background: linear-gradient(135deg, #b91c1c, #dc2626); }
+
+        .lvl-desc {
+            font-size: 10.5px;
+            font-weight: 700;
+            background: rgba(0,0,0,0.24);
+            padding: 3px 8px;
+            border-radius: 10px;
+        }
+
+        .result-badge {
+            font-size: 28px;
+            font-weight: 900;
+            padding: 10px 18px;
+            border-radius: 18px;
+            margin: 10px 0;
+            display: inline-block;
+        }
+
+        .res-pass { background: #dcfce7; color: #15803d; border: 3px solid #22c55e; }
+        .res-fail { background: #fee2e2; color: #b91c1c; border: 3px solid #ef4444; }
+
+        .study-tip-box {
+            background: #fefce8;
+            border: 1.5px solid #fde047;
+            color: #854d0e;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 12.5px;
+            font-weight: 700;
+            margin-bottom: 10px;
+            line-height: 1.5;
+        }
+
+        .action-btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 14px;
+            background: #1d4ed8;
+            color: white;
+            font-size: 15px;
+            font-weight: 800;
+            cursor: pointer;
+            margin-top: 7px;
+            box-shadow: 0 5px 15px rgba(29, 78, 216, 0.3);
+        }
+
+        .hidden { display: none !important; }
+
+        .creator-footer {
+            margin-top: 14px;
+            padding-top: 10px;
+            border-top: 1px solid #e2e8f0;
+            text-align: center;
+            font-size: 14px;
+            font-weight: 900;
+            color: #8f0d1a;
+            letter-spacing: 0.3px;
+        }
+
+        .creator-link {
+            color: #8f0d1a;
+            text-decoration: none;
+            font-weight: 900;
+            display: inline-block;
+            padding-bottom: 3px;
+            border-bottom: 2px solid #d4a5a5;
+            transition: color 0.15s, border-color 0.15s;
+        }
+
+        .creator-link:hover {
+            color: #b91c1c;
+            border-bottom-color: #b91c1c;
+        }
+
+        .local-friend-box {
+            background: #f8fafc;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 15px;
+            padding: 10px;
+            margin-bottom: 12px;
+            text-align: right;
+        }
+
+        .speed-rate-box {
+            background: #eff6ff;
+            border: 1.5px solid #93c5fd;
+            color: #1e3a8a;
+            padding: 8px 12px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 900;
+            margin-bottom: 10px;
+        }
+
+
+        .hint-toast {
+            position: absolute;
+            bottom: 72px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid rgba(255,255,255,0.25);
+            color: #fff;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            pointer-events: none;
+            white-space: nowrap;
+            z-index: 15;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Top Pro Arena HUD -->
+    <div class="arena-hud">
+        <div class="hud-bar">
+            <div class="player-panel panel-blue">
+                <div class="avatar-box">🎓</div>
+                <div class="player-info">
+                    <span class="player-name" id="left-label">ناجح</span>
+                    <span class="player-score" id="left-score">0</span>
+                </div>
+            </div>
+
+            <div class="hud-center-box">
+                <span class="hud-center-title" id="level-label">دولاب - سهل</span>
+                <span class="hud-center-val" id="shot-counter">1 / 5</span>
+            </div>
+
+            <div class="player-panel panel-red">
+                <div class="avatar-box">📚</div>
+                <div class="player-info">
+                    <span class="player-name" id="right-label">راسب</span>
+                    <span class="player-score" id="right-score">0</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="distance-strip" id="distance-label">المسافة: 50 متر</div>
+
+        <div class="turn-pill" id="turn-banner">الضربة 1 من 5</div>
+
+        <div class="shots-dots-row">
+            <div class="shots-dots" id="p1-dots">
+                <div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div>
+            </div>
+            <div class="shots-dots hidden" id="p2-dots">
+                <div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Left Wind Card -->
+    <div class="side-wind-card">
+        <div class="wind-dial-box">
+            <svg class="wind-arrow-svg" id="wind-arrow-svg" viewBox="0 0 24 24" fill="#facc15" stroke="#713f12" stroke-width="1.8">
+                <path d="M5 12h14M13 5l7 7-7 7"/>
+            </svg>
+        </div>
+        <div class="wind-text-row">Wind <span id="wind-val-text">1.5</span></div>
+        <div class="wind-sub-row" id="wind-dir-text">يمين</div>
+    </div>
+
+    <!-- Bottom Corner Controls -->
+    <div class="bottom-controls">
+        <button class="square-btn" id="btn-back" title="القائمة الرئيسية">☰</button>
+        <button class="square-btn" id="btn-restart" title="إعادة اللعب">↻</button>
+    </div>
+
+    <!-- Visual Scolding / Praise Popup -->
+    <div class="study-alert" id="study-alert">
+        <div id="study-alert-msg">📚 اترك الجهاز وروح راجع دروسك!</div>
+    </div>
+
+    <div class="hint-toast" id="hint-toast">راقب حركة الهدف واتجاه الرياح، ثم اطلق السهم باللحظة المناسبة!</div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Main Menu Modal -->
+    <div class="overlay" id="level-modal">
+        <div class="modal-card">
+            <div class="edu-badge">🎓 صالة وميدان الرماية الواقعي</div>
+            <div class="modal-title">🏹 تحدي القوس والنجاح</div>
+            <div class="modal-sub">اختر نوع التحدي ونظام اللعب (5 ضربات لتحديد مصير الطالب):</div>
+
+            <!-- 1. Game Type: Wheel vs Single Dummy -->
+            <div class="section-label">1. اختر نوع التحدي:</div>
+            <div class="game-type-grid">
+                <div class="type-card active" id="card-type-wheel" onclick="selectGameType('wheel')">
+                    <span class="type-icon">🎯</span>
+                    <span class="type-name">لعبة الدولاب</span>
+                    <span class="type-hint">4 ناجح × 4 راسب</span>
+                </div>
+                <div class="type-card" id="card-type-dolls" onclick="selectGameType('dolls')">
+                    <span class="type-icon">🧍</span>
+                    <span class="type-name">رمي الدمية (ميدان)</span>
+                    <span class="type-hint">دمية واحدة متحركة</span>
+                </div>
+            </div>
+
+            <!-- 2. Player Mode: Solo, Online Friend, or Same Phone -->
+            <div class="section-label">2. اختر نظام اللعب:</div>
+            <div class="mode-tabs" style="gap:3px;">
+                <button class="mode-tab active" id="tab-solo" onclick="selectMode('solo')" style="font-size:12px; padding:8px 4px;">فردي</button>
+                <button class="mode-tab" id="tab-local" onclick="selectMode('local')" style="font-size:11px; padding:8px 4px; line-height:1.25;">تحدي صديقين<br>(بنفس الهاتف)</button>
+                <button class="mode-tab" id="tab-online" onclick="selectMode('online')" style="font-size:11px; padding:8px 4px; line-height:1.25;">تحدي صديقين<br>(أونلاين)</button>
+            </div>
+
+            <!-- Same Phone Two Players Panel -->
+            <div class="local-friend-box hidden" id="local-panel">
+                <div class="input-row">
+                    <span>اللاعب 1:</span>
+                    <input type="text" id="local-p1-input" value="اللاعب 1" maxlength="10">
+                </div>
+                <div class="input-row" style="margin-bottom:0;">
+                    <span>اللاعب 2:</span>
+                    <input type="text" id="local-p2-input" value="اللاعب 2" maxlength="10">
+                </div>
+            </div>
+
+            <!-- Friend Challenge Link Panel -->
+            <div class="online-panel hidden" id="online-panel">
+                <div class="input-row">
+                    <span>اسمك:</span>
+                    <input type="text" id="my-name-input" value="نور" maxlength="10">
+                </div>
+
+                <button class="btn-create-link" id="btn-gen-link" onclick="createInviteLink()">🔗 إنشاء رابط تحدي مع صديقك</button>
+
+                <!-- Share Options: WhatsApp, Telegram, or Copy Link Only -->
+                <div class="invite-link-box hidden" id="invite-link-box">
+                    <span style="font-size:11.5px; color:#1e3a8a; font-weight:800;">اختر وسيلة إرسال رابط التحدي لصديقك:</span>
+                    <input type="text" class="invite-url-input" id="invite-url-field" readonly onclick="this.select()">
+                    <div class="share-btns-grid">
+                        <div class="share-social-row">
+                            <button class="btn-whatsapp" onclick="shareToWhatsApp()">مشاركة عبر واتساب 💬</button>
+                            <button class="btn-telegram" onclick="shareToTelegram()">مشاركة عبر تيليجرام ✈️</button>
+                        </div>
+                        <button class="copy-btn" onclick="copyInviteLink()">نسخ الرابط 📋</button>
+                    </div>
+                </div>
+
+                <button class="btn-create-link hidden" id="btn-join-via-link" style="background:linear-gradient(135deg,#2563eb,#1d4ed8);" onclick="connectToHostFromUrl()">🚀 دخول التحدي مع صديقك</button>
+
+                <div class="status-msg" id="online-status">أنشئ رابط الدعوة وأرسله لصديقك</div>
+            </div>
+
+            <!-- 3. Difficulty Level Selection -->
+            <div class="section-label" id="levels-title">3. اختر المستوى (المسافة والسرعة):</div>
+            <div id="levels-wrapper">
+                <button class="level-btn lvl-easy" onclick="handleLevelClick('easy')">
+                    <span>المستوى الأول: سهل</span>
+                    <span class="lvl-desc" id="lvl-easy-desc">مسافة 50م وحركة معتدلة</span>
+                </button>
+
+                <button class="level-btn lvl-med" onclick="handleLevelClick('medium')">
+                    <span>المستوى الثاني: متوسط</span>
+                    <span class="lvl-desc" id="lvl-med-desc">مسافة 75م وسرعة أعلى</span>
+                </button>
+
+                <button class="level-btn lvl-hard" onclick="handleLevelClick('hard')">
+                    <span>المستوى الثالث: صعب</span>
+                    <span class="lvl-desc" id="lvl-hard-desc">مسافة 100م + سرعة قصوى</span>
+                </button>
+            </div>
+
+            <div class="creator-footer">
+                <a href="https://t.me/N_o_u_r_511" target="_blank" rel="noopener noreferrer" class="creator-link">تصميم NOUR MASTAREEN</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Final Result Modal -->
+    <div class="overlay hidden" id="result-modal">
+        <div class="modal-card">
+            <div class="edu-badge" id="result-mode-tag">النتيجة النهائية</div>
+            <div class="modal-title" id="result-heading">مصير الطالب</div>
+            <div id="result-badge" class="result-badge res-pass">ناجح 🎓🎉</div>
+            <div class="modal-sub" id="result-details"></div>
+            <div class="speed-rate-box hidden" id="speed-rate-box"></div>
+            <div class="study-tip-box" id="study-advice-box"></div>
+            <button class="action-btn" id="btn-play-again" onclick="requestRematch()">إعادة التحدي 🔄</button>
+            <button class="action-btn" style="background:#334155;" onclick="showLevelMenu()">القائمة الرئيسية 🎯</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let width = 460;
+let height = 860;
+
+// Procedural Offscreen Textures
+let carpetPatternCanvas = document.createElement('canvas');
+let woodWallPatternCanvas = document.createElement('canvas');
+let sandGroundPatternCanvas = document.createElement('canvas');
+
+function buildArenaTextures() {
+    // 1. Indoor Carpet Texture (for Wheel Arena)
+    carpetPatternCanvas.width = 64;
+    carpetPatternCanvas.height = 64;
+    const cCtx = carpetPatternCanvas.getContext('2d');
+    cCtx.fillStyle = '#525b6c';
+    cCtx.fillRect(0, 0, 64, 64);
+    for (let y = 0; y < 64; y += 4) {
+        for (let x = 0; x < 64; x += 4) {
+            cCtx.fillStyle = ((x + y) % 8 === 0) ? '#636e82' : '#404856';
+            cCtx.fillRect(x, y, 2, 3);
+        }
+    }
+
+    // 2. Warm Wood Wall Panelling Texture
+    woodWallPatternCanvas.width = 80;
+    woodWallPatternCanvas.height = 80;
+    const wCtx = woodWallPatternCanvas.getContext('2d');
+    wCtx.fillStyle = '#6b533b';
+    wCtx.fillRect(0, 0, 80, 80);
+    wCtx.strokeStyle = 'rgba(35, 22, 10, 0.35)';
+    wCtx.lineWidth = 1.5;
+    for (let x = 0; x < 80; x += 10) {
+        wCtx.beginPath();
+        wCtx.moveTo(x, 0);
+        wCtx.lineTo(x, 80);
+        wCtx.stroke();
+    }
+
+    // 3. Outdoor Training Range Concrete/Sand Ground Texture (matching reference 1000810286)
+    sandGroundPatternCanvas.width = 96;
+    sandGroundPatternCanvas.height = 96;
+    const sCtx = sandGroundPatternCanvas.getContext('2d');
+    sCtx.fillStyle = '#b89f82';
+    sCtx.fillRect(0, 0, 96, 96);
+    for (let i = 0; i < 450; i++) {
+        const sx = Math.random() * 96;
+        const sy = Math.random() * 96;
+        sCtx.fillStyle = Math.random() > 0.5 ? 'rgba(140, 118, 92, 0.45)' : 'rgba(215, 196, 170, 0.45)';
+        sCtx.fillRect(sx, sy, 2, 2);
+    }
+}
+buildArenaTextures();
+
+function resizeCanvas() {
+    const container = document.getElementById('game-container');
+    width = container.clientWidth;
+    height = container.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    setupSingleDummyForLevel();
+}
+window.addEventListener('resize', resizeCanvas);
+
+// Visual Scolding & Praise Phrases (Text Only - No Voice TTS)
+const FAIL_SCOLDINGS = [
+    "📚 اترك الجهاز وروح راجع دروسك أحسن لك!",
+    "📖 الكتاب ينتظرك.. روح احفظ درسك قبل الامتحان!",
+    "🤦‍♂️ ضاعت الضربة! روح راجع دروسك وافتح دفترك!",
+    "⏰ الوقت يمضي.. اترك اللعب وادرس!",
+    "📝 النجاح يحتاج مذاكرة مو بس رمي سهام!"
+];
+
+const PASS_PRAISES = [
+    "🌟 ممتاز! إصابة دقيقة في قلب الهدف!",
+    "🎓 كفو! طالب مجتهد ومصوّب بارع!",
+    "👏 ضربة ناجحة! استمر بهذا التركيز!"
+];
+
+// Game State
+let gameType = 'wheel'; // 'wheel' or 'dolls'
+let gameMode = 'solo';  // 'solo' | 'local' | 'online'
+let localP1Name = 'اللاعب 1';
+let localP2Name = 'اللاعب 2';
+let roundStartTime = 0;
+let shotTimesList = [];
+let opponentTimerId = null;
+let peer = null;
+let conn = null;
+let isHost = false;
+let isConnected = false;
+let myName = 'نور';
+let opponentName = 'صديقي';
+let myPlayerNum = 1;
+let currentTurnPlayer = 1;
+let invitedRoomId = null;
+
+const LEVELS = {
+    easy: {
+        name: 'سهل',
+        distanceM: 50,
+        rotSpeed: 0.018,
+        moveAmpX: 36,
+        moveSpeedX: 0.014,
+        maxWind: 1.4,
+        dummyYRatio: 0.54,
+        dummyScale: 1.08,
+        dummyMoveAmp: 44,
+        dummyMoveSpeed: 0.015
+    },
+    medium: {
+        name: 'متوسط',
+        distanceM: 75,
+        rotSpeed: 0.028,
+        moveAmpX: 62,
+        moveSpeedX: 0.021,
+        maxWind: 2.4,
+        dummyYRatio: 0.50,
+        dummyScale: 0.88,
+        dummyMoveAmp: 68,
+        dummyMoveSpeed: 0.023
+    },
+    hard: {
+        name: 'صعب',
+        distanceM: 100,
+        rotSpeed: 0.042,
+        moveAmpX: 88,
+        moveSpeedX: 0.030,
+        maxWind: 3.4,
+        dummyYRatio: 0.47,
+        dummyScale: 0.74,
+        dummyMoveAmp: 92,
+        dummyMoveSpeed: 0.032
+    }
+};
+
+let currentLevelKey = 'easy';
+let gameState = 'MENU';
+const MAX_SHOTS = 5;
+
+let p1Stats = { shots: 0, pass: 0, fail: 0, results: [] };
+let p2Stats = { shots: 0, pass: 0, fail: 0, results: [] };
+
+let wheel = { baseX: 0, baseY: 0, x: 0, y: 0, radius: 66, angle: 0, movePhase: 0 };
+let dummy = { baseX: 0, baseY: 0, x: 0, y: 0, scale: 1, phase: 0, amp: 58, speed: 0.024, hitFlash: 0, stuckLocal: [] };
+let wind = 0;
+let isDragging = false;
+let dragStart = { x: 0, y: 0 };
+let dragCurrent = { x: 0, y: 0 };
+let crosshair = { x: 0, y: 0, visible: false };
+let zoomFactor = 1.0; // Smooth scope zoom when pulling bow
+let activeArrow = null;
+let stuckArrows = [];
+let floatingTexts = [];
+
+function setupSingleDummyForLevel() {
+    const cfg = LEVELS[currentLevelKey];
+    dummy = {
+        baseX: width * 0.5,
+        baseY: height * cfg.dummyYRatio,
+        x: width * 0.5,
+        y: height * cfg.dummyYRatio,
+        scale: cfg.dummyScale,
+        phase: 0,
+        amp: cfg.dummyMoveAmp,
+        speed: cfg.dummyMoveSpeed,
+        hitFlash: 0,
+        stuckLocal: []
+    };
+}
+resizeCanvas();
+
+// Sound Effects (Game Audio Only - No TTS Voice)
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playSound(type) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+
+    if (type === 'shoot') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(310, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.22);
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+        osc.start(now);
+        osc.stop(now + 0.22);
+    } else if (type === 'pass') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.08);
+        osc.frequency.setValueAtTime(783.99, now + 0.16);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.35);
+    } else if (type === 'fail') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(195, now);
+        osc.frequency.linearRampToValueAtTime(105, now + 0.38);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.38);
+        osc.start(now);
+        osc.stop(now + 0.38);
+    }
+}
+
+function selectGameType(type) {
+    gameType = type;
+    document.getElementById('card-type-wheel').classList.toggle('active', type === 'wheel');
+    document.getElementById('card-type-dolls').classList.toggle('active', type === 'dolls');
+}
+
+// ==========================================
+// DIRECT INVITE LINK & WHATSAPP/TELEGRAM SHARE
+// ==========================================
+function checkUrlInvite() {
+    const params = new URLSearchParams(window.location.search);
+    const roomParam = params.get('room');
+    if (roomParam) {
+        invitedRoomId = roomParam.trim();
+        selectMode('online');
+        document.getElementById('my-name-input').value = 'صديقك';
+        document.getElementById('btn-gen-link').classList.add('hidden');
+        document.getElementById('invite-link-box').classList.add('hidden');
+        document.getElementById('btn-join-via-link').classList.remove('hidden');
+        document.getElementById('online-status').textContent = '📩 دعاك صديقك للتحدي! اكتب اسمك واضغط دخول التحدي:';
+    }
+}
+
+function selectMode(mode) {
+    gameMode = mode;
+    document.getElementById('tab-solo').classList.toggle('active', mode === 'solo');
+    document.getElementById('tab-local').classList.toggle('active', mode === 'local');
+    document.getElementById('tab-online').classList.toggle('active', mode === 'online');
+    document.getElementById('local-panel').classList.toggle('hidden', mode !== 'local');
+    document.getElementById('online-panel').classList.toggle('hidden', mode !== 'online');
+
+    if (mode === 'solo' || mode === 'local') {
+        document.getElementById('levels-wrapper').classList.remove('hidden');
+        document.getElementById('levels-title').classList.remove('hidden');
+    } else {
+        if (!isConnected) {
+            document.getElementById('levels-wrapper').classList.add('hidden');
+            document.getElementById('levels-title').classList.add('hidden');
+        }
+    }
+}
+
+let hostRoomId = null;
+let mqttClient = null;
+let roomTopic = null;
+let myClientUid = 'u-' + Math.random().toString(36).substring(2, 10);
+let heartbeatInterval = null;
+let joinRetryInterval = null;
+
+const BROKERS = [
+    'wss://broker.emqx.io:8084/mqtt',
+    'wss://broker.hivemq.com:8884/mqtt'
+];
+let currentBrokerIdx = 0;
+
+function sendRoomMsg(payload) {
+    if (!mqttClient || !mqttClient.connected || !roomTopic) return;
+    const envelope = JSON.stringify({
+        sender: myClientUid,
+        ts: Date.now(),
+        ...payload
+    });
+    mqttClient.publish(roomTopic, envelope, { qos: 1 });
+}
+
+function startHeartbeat() {
+    stopHeartbeat();
+    heartbeatInterval = setInterval(() => {
+        if (mqttClient && mqttClient.connected && roomTopic) {
+            sendRoomMsg({ type: 'PING', name: myName, role: isHost ? 'host' : 'guest' });
+        }
+    }, 3000);
+}
+
+function stopHeartbeat() {
+    if (heartbeatInterval) {
+        clearInterval(heartbeatInterval);
+        heartbeatInterval = null;
+    }
+}
+
+function connectCloudBroker(roomId, onReady) {
+    roomTopic = `nour-archery-bac-v1/room/${roomId}`;
+    if (mqttClient) {
+        try { mqttClient.end(true); } catch (e) {}
+        mqttClient = null;
+    }
+
+    const brokerUrl = BROKERS[currentBrokerIdx % BROKERS.length];
+    mqttClient = mqtt.connect(brokerUrl, {
+        clientId: 'archery_' + myClientUid + '_' + Math.floor(Math.random() * 9999),
+        clean: true,
+        connectTimeout: 8000,
+        reconnectPeriod: 2000,
+        keepalive: 30
+    });
+
+    mqttClient.on('connect', () => {
+        mqttClient.subscribe(roomTopic, { qos: 1 }, (err) => {
+            if (!err && onReady) onReady();
+        });
+    });
+
+    mqttClient.on('message', (topic, messageBuf) => {
+        if (topic !== roomTopic) return;
+        let data;
+        try {
+            data = JSON.parse(messageBuf.toString());
+        } catch (e) {
+            return;
+        }
+        if (!data || data.sender === myClientUid) return;
+        handleCloudRoomMessage(data);
+    });
+
+    mqttClient.on('error', () => {
+        currentBrokerIdx++;
+    });
+}
+
+function initHostPeer(savedId) {
+    const roomId = savedId || ('bac-' + Math.random().toString(36).substring(2, 9));
+    hostRoomId = roomId;
+    sessionStorage.setItem('archery_host_room_id', roomId);
+
+    const baseUrl = window.location.origin + window.location.pathname;
+    const fullInviteUrl = `${baseUrl}?room=${roomId}`;
+    document.getElementById('invite-url-field').value = fullInviteUrl;
+    document.getElementById('online-status').textContent = '⏳ جاري تجهيز الغرفة السحابية...';
+
+    connectCloudBroker(roomId, () => {
+        startHeartbeat();
+        if (!isConnected) {
+            document.getElementById('online-status').textContent = '✅ الغرفة السحابية جاهزة! أرسل الرابط لصديقك في أي منطقة وسيتم الربط فوراً.';
+        }
+    });
+}
+
+function createInviteLink() {
+    myName = document.getElementById('my-name-input').value.trim() || 'الطالب 1';
+    isHost = true;
+    myPlayerNum = 1;
+    document.getElementById('btn-gen-link').classList.add('hidden');
+    document.getElementById('invite-link-box').classList.remove('hidden');
+    document.getElementById('invite-url-field').value = 'جاري تجهيز الرابط...';
+
+    const existingId = sessionStorage.getItem('archery_host_room_id');
+    initHostPeer(existingId);
+}
+
+function shareToWhatsApp() {
+    const url = document.getElementById('invite-url-field').value;
+    const text = encodeURIComponent(`تحداني في لعبة الرماية (ناجح / راسب)! 🎯 ادخل مباشرة من هذا الرابط:\n${url}`);
+    window.open(`https://wa.me/?text=${text}`, '_blank');
+}
+
+function shareToTelegram() {
+    const url = encodeURIComponent(document.getElementById('invite-url-field').value);
+    const text = encodeURIComponent(`تحداني في لعبة الرماية (ناجح / راسب)! 🎯 ادخل مباشرة من الرابط:`);
+    window.open(`https://t.me/share/url?url=${url}&text=${text}`, '_blank');
+}
+
+function copyInviteLink() {
+    const urlInput = document.getElementById('invite-url-field');
+    urlInput.select();
+    navigator.clipboard.writeText(urlInput.value);
+    document.getElementById('online-status').textContent = '✅ تم نسخ الرابط! أرسله لصديقك وارجع هنا.';
+}
+
+function connectToHostFromUrl() {
+    if (!invitedRoomId) return;
+    myName = document.getElementById('my-name-input').value.trim() || 'الطالب 2';
+    isHost = false;
+    myPlayerNum = 2;
+    document.getElementById('btn-join-via-link').disabled = true;
+    document.getElementById('online-status').textContent = '⏳ جاري الدخول إلى غرفة صديقك السحابية...';
+
+    connectCloudBroker(invitedRoomId, () => {
+        startHeartbeat();
+        sendRoomMsg({ type: 'JOIN_REQUEST', name: myName });
+        if (joinRetryInterval) clearInterval(joinRetryInterval);
+        joinRetryInterval = setInterval(() => {
+            if (!isConnected) {
+                sendRoomMsg({ type: 'JOIN_REQUEST', name: myName });
+            } else {
+                clearInterval(joinRetryInterval);
+            }
+        }, 2000);
+    });
+}
+
+// Auto-recover connection when user leaves browser (to share link on WhatsApp/Telegram) and returns!
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && gameMode === 'online') {
+        const activeRoom = isHost ? hostRoomId : invitedRoomId;
+        if (activeRoom) {
+            if (!mqttClient || !mqttClient.connected) {
+                connectCloudBroker(activeRoom, () => {
+                    startHeartbeat();
+                    if (!isHost) {
+                        sendRoomMsg({ type: 'JOIN_REQUEST', name: myName });
+                    } else if (gameState !== 'MENU') {
+                        sendRoomMsg({ type: 'SYNC_STATE', state: gameState, level: currentLevelKey, gameType: gameType, p1: p1Stats, p2: p2Stats, turn: currentTurnPlayer, wind: wind });
+                    }
+                });
+            } else if (isHost && gameState !== 'MENU') {
+                sendRoomMsg({ type: 'SYNC_STATE', state: gameState, level: currentLevelKey, gameType: gameType, p1: p1Stats, p2: p2Stats, turn: currentTurnPlayer, wind: wind });
+            } else if (!isHost && !isConnected) {
+                sendRoomMsg({ type: 'JOIN_REQUEST', name: myName });
+            }
+        }
+    }
+});
+
+function handleCloudRoomMessage(data) {
+    if (data.type === 'PING') {
+        if (!isConnected && !isHost && data.role === 'host') {
+            sendRoomMsg({ type: 'JOIN_REQUEST', name: myName });
+        }
+        return;
+    }
+
+    if (data.type === 'JOIN_REQUEST' && isHost) {
+        opponentName = data.name || 'صديقك';
+        isConnected = true;
+        sendRoomMsg({ type: 'JOIN_ACK', name: myName });
+        document.getElementById('online-status').textContent = `🎉 انضم ${opponentName}! اختر المستوى لبدء التحدي:`;
+        document.getElementById('levels-wrapper').classList.remove('hidden');
+        document.getElementById('levels-title').classList.remove('hidden');
+        updateUI();
+        if (gameState !== 'MENU') {
+            sendRoomMsg({ type: 'SYNC_STATE', state: gameState, level: currentLevelKey, gameType: gameType, p1: p1Stats, p2: p2Stats, turn: currentTurnPlayer, wind: wind });
+        }
+    } else if (data.type === 'JOIN_ACK' && !isHost) {
+        opponentName = data.name || 'صديقك';
+        isConnected = true;
+        if (joinRetryInterval) clearInterval(joinRetryInterval);
+        document.getElementById('btn-join-via-link').classList.add('hidden');
+        document.getElementById('online-status').textContent = `✅ تم الاتصال مع ${opponentName}! بانتظار اختيار المستوى...`;
+        updateUI();
+    } else if (data.type === 'START_MATCH') {
+        isConnected = true;
+        gameType = data.gameType;
+        currentLevelKey = data.level;
+        wind = data.wind;
+        document.getElementById('level-modal').classList.add('hidden');
+        document.getElementById('result-modal').classList.add('hidden');
+        resetMatch(false);
+    } else if (data.type === 'SYNC_STATE') {
+        if (data.state !== 'MENU') {
+            isConnected = true;
+            gameType = data.gameType;
+            currentLevelKey = data.level;
+            p1Stats = data.p1;
+            p2Stats = data.p2;
+            currentTurnPlayer = data.turn;
+            wind = data.wind;
+            updateWindWidget();
+            document.getElementById('level-modal').classList.add('hidden');
+            if (data.state === 'GAME_OVER') {
+                showFinalResult();
+            } else {
+                gameState = 'AIMING';
+                updateUI();
+            }
+        }
+    } else if (data.type === 'REMOTE_SHOT') {
+        wheel.angle = data.wheelAngle;
+        wheel.movePhase = data.wheelPhase;
+        dummy.phase = data.dummyPhase;
+        activeArrow = {
+            startX: width / 2,
+            startY: height - 95,
+            targetX: data.normX * width,
+            targetY: data.normY * height,
+            progress: 0,
+            speed: 0.055,
+            isRemote: true,
+            nextWind: data.nextWind
+        };
+        gameState = 'FLYING';
+        playSound('shoot');
+    } else if (data.type === 'REMATCH') {
+        wind = data.wind;
+        document.getElementById('result-modal').classList.add('hidden');
+        resetMatch(false);
+    }
+}
+
+function handleLevelClick(levelKey) {
+    if (gameMode === 'solo') {
+        startGame(levelKey);
+    } else if (gameMode === 'online' && isHost && isConnected) {
+        currentLevelKey = levelKey;
+        generateWind();
+        sendRoomMsg({ type: 'START_MATCH', gameType: gameType, level: levelKey, wind: wind });
+        document.getElementById('level-modal').classList.add('hidden');
+        document.getElementById('result-modal').classList.add('hidden');
+        resetMatch(false);
+    }
+}
+
+function generateWind() {
+    const maxW = LEVELS[currentLevelKey].maxWind;
+    let raw = (Math.random() * 2 - 1) * maxW;
+    if (Math.abs(raw) < 0.6) raw = raw >= 0 ? 0.8 : -0.8;
+    wind = Math.round(raw * 10) / 10;
+    updateWindWidget();
+}
+
+function updateWindWidget() {
+    document.getElementById('wind-val-text').textContent = Math.abs(wind).toFixed(1);
+    document.getElementById('wind-dir-text').textContent = wind >= 0 ? 'يمين ➔' : '⬅ يسار';
+    const arrowSvg = document.getElementById('wind-arrow-svg');
+    arrowSvg.style.transform = wind >= 0 ? 'rotate(0deg)' : 'rotate(180deg)';
+}
+
+function showAlertBanner(text, isPass) {
+    const el = document.getElementById('study-alert');
+    const msgEl = document.getElementById('study-alert-msg');
+    msgEl.textContent = text;
+    el.className = 'study-alert show' + (isPass ? ' pass-toast' : '');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+function updateUI() {
+    const cfg = LEVELS[currentLevelKey];
+    const typeLabel = gameType === 'wheel' ? 'دولاب' : 'دمية';
+    document.getElementById('level-label').textContent = `${typeLabel} - ${cfg.name}`;
+    document.getElementById('distance-label').textContent = `المسافة: ${cfg.distanceM} متر`;
+    const banner = document.getElementById('turn-banner');
+
+    clearOpponentTimeout();
+
+    if (gameMode === 'solo') {
+        document.getElementById('left-label').textContent = 'ناجح';
+        document.getElementById('right-label').textContent = 'راسب';
+        document.getElementById('left-score').textContent = p1Stats.pass;
+        document.getElementById('right-score').textContent = p1Stats.fail;
+        document.getElementById('p2-dots').classList.add('hidden');
+        banner.classList.remove('opponent-turn');
+        document.getElementById('shot-counter').textContent = `${Math.min(p1Stats.shots + 1, 5)} / 5`;
+
+        if (p1Stats.shots < MAX_SHOTS) {
+            banner.textContent = `الضربة ${p1Stats.shots + 1} من ${MAX_SHOTS}`;
+        } else {
+            banner.textContent = `انتهت المحاولات!`;
+        }
+    } else if (gameMode === 'local') {
+        document.getElementById('left-label').textContent = localP1Name;
+        document.getElementById('right-label').textContent = localP2Name;
+        document.getElementById('left-score').textContent = p1Stats.pass;
+        document.getElementById('right-score').textContent = p2Stats.pass;
+        document.getElementById('p2-dots').classList.remove('hidden');
+
+        const activeShot = Math.min((currentTurnPlayer === 1 ? p1Stats.shots : p2Stats.shots) + 1, 5);
+        document.getElementById('shot-counter').textContent = `${activeShot} / 5`;
+
+        if (p1Stats.shots >= MAX_SHOTS && p2Stats.shots >= MAX_SHOTS) {
+            banner.textContent = `انتهى التحدي بين الصديقين!`;
+            banner.classList.remove('opponent-turn');
+        } else {
+            const turnName = currentTurnPlayer === 1 ? localP1Name : localP2Name;
+            banner.textContent = `🎯 دور ${turnName} (ضربة ${activeShot}/5)`;
+            banner.classList.toggle('opponent-turn', currentTurnPlayer === 2);
+        }
+    } else {
+        const p1Display = isHost ? myName : opponentName;
+        const p2Display = isHost ? opponentName : myName;
+        document.getElementById('left-label').textContent = p1Display;
+        document.getElementById('right-label').textContent = p2Display;
+        document.getElementById('left-score').textContent = p1Stats.pass;
+        document.getElementById('right-score').textContent = p2Stats.pass;
+        document.getElementById('p2-dots').classList.remove('hidden');
+
+        const activeShot = Math.min((currentTurnPlayer === 1 ? p1Stats.shots : p2Stats.shots) + 1, 5);
+        document.getElementById('shot-counter').textContent = `${activeShot} / 5`;
+
+        if (p1Stats.shots >= MAX_SHOTS && p2Stats.shots >= MAX_SHOTS) {
+            banner.textContent = `انتهى التحدي مع صديقك!`;
+            banner.classList.remove('opponent-turn');
+        } else if (currentTurnPlayer === myPlayerNum) {
+            banner.textContent = `🎯 دورك الآن! (ضربة ${activeShot}/5)`;
+            banner.classList.remove('opponent-turn');
+        } else {
+            banner.textContent = `⏳ دور ${opponentName} الآن (تلقائي بعد 30ث)...`;
+            banner.classList.add('opponent-turn');
+            startOpponentTimeoutAutoShot();
+        }
+    }
+
+    const p1Dots = document.querySelectorAll('#p1-dots .dot');
+    p1Dots.forEach((dot, idx) => {
+        dot.className = 'dot';
+        if (p1Stats.results[idx] === 'pass') dot.classList.add('pass');
+        else if (p1Stats.results[idx] === 'fail') dot.classList.add('fail');
+    });
+
+    const p2Dots = document.querySelectorAll('#p2-dots .dot');
+    p2Dots.forEach((dot, idx) => {
+        dot.className = 'dot';
+        if (p2Stats.results[idx] === 'pass') dot.classList.add('pass');
+        else if (p2Stats.results[idx] === 'fail') dot.classList.add('fail');
+    });
+}
+
+function clearOpponentTimeout() {
+    if (opponentTimerId) {
+        clearTimeout(opponentTimerId);
+        opponentTimerId = null;
+    }
+}
+
+function startOpponentTimeoutAutoShot() {
+    clearOpponentTimeout();
+    opponentTimerId = setTimeout(() => {
+        if (gameMode === 'online' && gameState === 'AIMING' && currentTurnPlayer !== myPlayerNum) {
+            triggerAutoOpponentShot();
+        }
+    }, 30000);
+}
+
+function triggerAutoOpponentShot() {
+    if (gameState !== 'AIMING') return;
+    gameState = 'FLYING';
+    playSound('shoot');
+
+    const targetX = width * 0.5 + (Math.random() - 0.5) * 90;
+    const targetY = wheel.y + (Math.random() - 0.5) * 45;
+    const maxW = LEVELS[currentLevelKey].maxWind;
+    let nextWind = Math.round(((Math.random() * 2 - 1) * maxW) * 10) / 10;
+    if (Math.abs(nextWind) < 0.6) nextWind = nextWind >= 0 ? 0.8 : -0.8;
+
+    showAlertBanner('⏱️ تأخر الخصم أكثر من 30 ثانية.. تم إطلاق السهم تلقائياً!', false);
+
+    activeArrow = {
+        startX: width / 2,
+        startY: height - 95,
+        targetX: targetX,
+        targetY: targetY,
+        progress: 0,
+        speed: 0.055,
+        isRemote: true,
+        nextWind: nextWind
+    };
+}
+
+function startGame(levelKey) {
+    currentLevelKey = levelKey;
+    if (gameMode === 'local') {
+        localP1Name = document.getElementById('local-p1-input').value.trim() || 'اللاعب 1';
+        localP2Name = document.getElementById('local-p2-input').value.trim() || 'اللاعب 2';
+    }
+    document.getElementById('level-modal').classList.add('hidden');
+    document.getElementById('result-modal').classList.add('hidden');
+    resetMatch(true);
+}
+
+function requestRematch() {
+    if (gameMode === 'solo') {
+        document.getElementById('result-modal').classList.add('hidden');
+        resetMatch(true);
+    } else if (isConnected) {
+        generateWind();
+        sendRoomMsg({ type: 'REMATCH', wind: wind });
+        document.getElementById('result-modal').classList.add('hidden');
+        resetMatch(false);
+    }
+}
+
+function showLevelMenu() {
+    gameState = 'MENU';
+    document.getElementById('result-modal').classList.add('hidden');
+    document.getElementById('level-modal').classList.remove('hidden');
+}
+
+function resetMatch(shouldGenWind = true) {
+    clearOpponentTimeout();
+    p1Stats = { shots: 0, pass: 0, fail: 0, results: [] };
+    p2Stats = { shots: 0, pass: 0, fail: 0, results: [] };
+    currentTurnPlayer = 1;
+    stuckArrows = [];
+    floatingTexts = [];
+    activeArrow = null;
+    shotTimesList = [];
+    roundStartTime = performance.now();
+    wheel.angle = 0;
+    wheel.movePhase = 0;
+    setupSingleDummyForLevel();
+    if (shouldGenWind) generateWind();
+    else updateWindWidget();
+    updateUI();
+    gameState = 'AIMING';
+    document.getElementById('hint-toast').classList.remove('hidden');
+}
+
+document.getElementById('btn-back').addEventListener('click', showLevelMenu);
+document.getElementById('btn-restart').addEventListener('click', () => {
+    if (gameState !== 'MENU' && gameMode === 'solo') resetMatch(true);
+});
+
+// ==========================================
+// AIMING & TELESCOPIC SCOPE ZOOM CONTROLS
+// ==========================================
+function canPlayerShoot() {
+    if (gameState !== 'AIMING') return false;
+    if (gameMode === 'solo') return true;
+    return isConnected && (currentTurnPlayer === myPlayerNum);
+}
+
+function getPointerPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return { x: clientX - rect.left, y: clientY - rect.top };
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+    if (!canPlayerShoot()) return;
+    isDragging = true;
+    const pos = getPointerPos(e);
+    dragStart = pos;
+    dragCurrent = pos;
+    crosshair.x = width / 2;
+    crosshair.y = height * 0.48;
+    crosshair.visible = true;
+    document.getElementById('hint-toast').classList.add('hidden');
+});
+
+window.addEventListener('pointermove', (e) => {
+    if (!isDragging || !canPlayerShoot()) return;
+    dragCurrent = getPointerPos(e);
+    const dx = dragCurrent.x - dragStart.x;
+    const dy = dragCurrent.y - dragStart.y;
+    crosshair.x = Math.max(35, Math.min(width - 35, (width / 2) + dx * 1.1));
+    crosshair.y = Math.max(height * 0.25, Math.min(height * 0.68, (height * 0.48) + dy * 1.1));
+});
+
+window.addEventListener('pointerup', () => {
+    if (!isDragging || !canPlayerShoot()) return;
+    isDragging = false;
+    crosshair.visible = false;
+    fireLocalArrow();
+});
+
+function fireLocalArrow() {
+    clearOpponentTimeout();
+    const elapsedSec = Math.max(0.4, (performance.now() - roundStartTime) / 1000);
+    if (currentTurnPlayer === myPlayerNum || gameMode === 'solo' || gameMode === 'local') {
+        shotTimesList.push(elapsedSec);
+    }
+    roundStartTime = performance.now();
+    gameState = 'FLYING';
+    playSound('shoot');
+    const windShiftX = wind * 15;
+    const targetX = crosshair.x + windShiftX;
+    const targetY = crosshair.y;
+
+    const maxW = LEVELS[currentLevelKey].maxWind;
+    let nextWind = Math.round(((Math.random() * 2 - 1) * maxW) * 10) / 10;
+    if (Math.abs(nextWind) < 0.6) nextWind = nextWind >= 0 ? 0.8 : -0.8;
+
+    if (gameMode === 'online' && isConnected) {
+        sendRoomMsg({
+            type: 'REMOTE_SHOT',
+            normX: targetX / width,
+            normY: targetY / height,
+            wheelAngle: wheel.angle,
+            wheelPhase: wheel.movePhase,
+            dummyPhase: dummy.phase,
+            nextWind: nextWind
+        });
+    }
+
+    activeArrow = {
+        startX: width / 2,
+        startY: height - 95,
+        targetX: targetX,
+        targetY: targetY,
+        progress: 0,
+        speed: 0.055,
+        isRemote: false,
+        nextWind: nextWind
+    };
+}
+
+function evaluateHit(hitX, hitY, nextWindVal) {
+    let outcome = 'fail';
+
+    if (gameType === 'wheel') {
+        const dx = hitX - wheel.x;
+        const dy = hitY - wheel.y;
+        const dist = Math.hypot(dx, dy);
+        const playableRadius = wheel.radius * 0.86;
+
+        if (dist <= playableRadius + 3) {
+            let hitAngle = Math.atan2(dy, dx);
+            let localAngle = (hitAngle - wheel.angle) % (Math.PI * 2);
+            if (localAngle < 0) localAngle += Math.PI * 2;
+
+            const slices = 8;
+            const sliceArc = (Math.PI * 2) / slices;
+            const sliceIndex = Math.floor(localAngle / sliceArc);
+
+            outcome = (sliceIndex % 2 === 0) ? 'pass' : 'fail';
+            stuckArrows.push({
+                localAngle: localAngle,
+                localDist: Math.min(dist, playableRadius - 4),
+                type: outcome
+            });
+        }
+    } else {
+        // Single Shooting Range Dummy Hitbox (Silhouette Torso + Head)
+        const relX = (hitX - dummy.x) / dummy.scale;
+        const relY = (hitY - dummy.y) / dummy.scale;
+        const hitTorso = (Math.abs(relX) <= 28 && relY >= -34 && relY <= 40);
+        const hitHead = (Math.abs(relX) <= 16 && relY >= -57 && relY < -32);
+
+        if (hitTorso || hitHead) {
+            outcome = 'pass';
+            dummy.hitFlash = 1.0;
+            dummy.stuckLocal.push({ rx: relX, ry: relY });
+        }
+    }
+
+    const stats = (currentTurnPlayer === 1) ? p1Stats : p2Stats;
+    stats.shots++;
+
+    if (outcome === 'pass') {
+        stats.pass++;
+        stats.results.push('pass');
+        playSound('pass');
+        const praise = PASS_PRAISES[Math.floor(Math.random() * PASS_PRAISES.length)];
+        showAlertBanner(praise, true);
+        floatingTexts.push({ text: 'ناجح! +1', x: hitX, y: hitY - 20, color: '#4ade80', alpha: 1, vy: -1.5 });
+    } else {
+        stats.fail++;
+        stats.results.push('fail');
+        playSound('fail');
+        const scold = FAIL_SCOLDINGS[Math.floor(Math.random() * FAIL_SCOLDINGS.length)];
+        showAlertBanner(scold, false);
+        floatingTexts.push({ text: 'راسب! +1', x: hitX, y: hitY - 20, color: '#f87171', alpha: 1, vy: -1.5 });
+    }
+
+    const isOver = (gameMode === 'solo')
+        ? (p1Stats.shots >= MAX_SHOTS)
+        : (p1Stats.shots >= MAX_SHOTS && p2Stats.shots >= MAX_SHOTS);
+
+    if (isOver) {
+        clearOpponentTimeout();
+        updateUI();
+        gameState = 'RESULT_DELAY';
+        setTimeout(showFinalResult, 1250);
+    } else {
+        if (gameMode === 'online') {
+            currentTurnPlayer = (currentTurnPlayer === 1) ? 2 : 1;
+            wind = nextWindVal;
+            updateWindWidget();
+        } else if (gameMode === 'local') {
+            currentTurnPlayer = (currentTurnPlayer === 1) ? 2 : 1;
+            generateWind();
+        } else {
+            generateWind();
+        }
+        roundStartTime = performance.now();
+        updateUI();
+        gameState = 'AIMING';
+    }
+}
+
+function computeHitBasedBacSuccess(passCount) {
+    // Purely based on hitting the target out of MAX_SHOTS (5 shots)
+    const bacPercent = Math.round((passCount / MAX_SHOTS) * 100);
+    const isStrongHit = passCount >= 4;
+    return { bacPercent, isStrongHit };
+}
+
+function showFinalResult() {
+    clearOpponentTimeout();
+    gameState = 'GAME_OVER';
+    const modal = document.getElementById('result-modal');
+    const badge = document.getElementById('result-badge');
+    const details = document.getElementById('result-details');
+    const advice = document.getElementById('study-advice-box');
+    const speedBox = document.getElementById('speed-rate-box');
+
+    if (gameMode === 'solo') {
+        const bacInfo = computeHitBasedBacSuccess(p1Stats.pass);
+        document.getElementById('result-mode-tag').textContent = `${gameType === 'wheel' ? 'الدولاب' : 'رمي الدمية'} - ${LEVELS[currentLevelKey].name}`;
+        document.getElementById('result-heading').textContent = 'النتيجة النهائية للطالب';
+        if (p1Stats.pass > p1Stats.fail) {
+            if (bacInfo.isStrongHit) {
+                badge.textContent = 'رح تنجح 🎓';
+                badge.className = 'result-badge res-pass';
+                details.innerHTML = `إصابة ممتازة! حققت <strong>${p1Stats.pass} ناجح</strong> مقابل <strong>${p1Stats.fail} راسب</strong> من أصل 5 ضربات.`;
+                speedBox.innerHTML = `🎓 نسبة نجاحك في البكلوريا: <strong>${bacInfo.bacPercent}%</strong> (${p1Stats.pass} من 5 إصابات)`;
+                speedBox.classList.remove('hidden');
+                advice.textContent = 'دقة إصابة رائعة! رح تنجح بالبكلوريا بإذن الله!';
+            } else {
+                badge.textContent = 'ناجح بتفوق 🎓🎉';
+                badge.className = 'result-badge res-pass';
+                details.innerHTML = `أحسنت! حققت <strong>${p1Stats.pass} ناجح</strong> مقابل <strong>${p1Stats.fail} راسب</strong> من أصل 5 ضربات.`;
+                speedBox.innerHTML = `🎓 نسبة نجاحك في البكلوريا: <strong>${bacInfo.bacPercent}%</strong> (${p1Stats.pass} من 5 إصابات)`;
+                speedBox.classList.remove('hidden');
+                advice.textContent = 'نصيحة المعلم: استمر في اجتهادك، فالتركيز في الدراسة يصنع الأبطال!';
+            }
+        } else {
+            speedBox.innerHTML = `📉 نسبة نجاحك في البكلوريا حالياً: <strong>${bacInfo.bacPercent}%</strong> (${p1Stats.pass} من 5 إصابات)`;
+            speedBox.classList.remove('hidden');
+            badge.textContent = 'راسب 📚💔';
+            badge.className = 'result-badge res-fail';
+            details.innerHTML = `للأسف حققت <strong>${p1Stats.fail} راسب</strong> مقابل <strong>${p1Stats.pass} ناجح</strong> فقط.`;
+            advice.textContent = 'نصيحة المعلم: اترك الجهاز الآن وروح راجع دروسك واحفظ واجباتك لترفع نسبتك بالبكلوريا!';
+        }
+    } else if (gameMode === 'local') {
+        const winnerHits = Math.max(p1Stats.pass, p2Stats.pass);
+        const bacInfo = computeHitBasedBacSuccess(winnerHits);
+        document.getElementById('result-mode-tag').textContent = `تحدي صديقين (بنفس الهاتف) - ${LEVELS[currentLevelKey].name}`;
+        document.getElementById('result-heading').textContent = 'نتيجة التحدي على نفس الهاتف';
+        speedBox.innerHTML = `🎓 نسبة النجاح في البكلوريا حسب الإصابات: <strong>${bacInfo.bacPercent}%</strong> (${winnerHits} من 5)`;
+        speedBox.classList.remove('hidden');
+
+        if (p1Stats.pass > p2Stats.pass) {
+            badge.textContent = bacInfo.isStrongHit ? `رح تنجح يا ${localP1Name} 🎓` : `الفائز: ${localP1Name} 🏆`;
+            badge.className = 'result-badge res-pass';
+            details.innerHTML = `<strong>${localP1Name}:</strong> ${p1Stats.pass} ناجح | <strong>${localP2Name}:</strong> ${p2Stats.pass} ناجح`;
+            advice.textContent = `يا ${localP2Name}، ${localP1Name} تفوق عليك! روح راجع دروسك للبكلوريا!`;
+        } else if (p2Stats.pass > p1Stats.pass) {
+            badge.textContent = bacInfo.isStrongHit ? `رح تنجح يا ${localP2Name} 🎓` : `الفائز: ${localP2Name} 🏆`;
+            badge.className = 'result-badge res-pass';
+            details.innerHTML = `<strong>${localP2Name}:</strong> ${p2Stats.pass} ناجح | <strong>${localP1Name}:</strong> ${p1Stats.pass} ناجح`;
+            advice.textContent = `يا ${localP1Name}، ${localP2Stats.pass} تفوق عليك! روح راجع دروسك للبكلوريا!`;
+        } else {
+            badge.textContent = 'تعادل دراسي 🤝';
+            badge.className = 'result-badge res-pass';
+            details.innerHTML = `تعادل <strong>${localP1Name}</strong> و <strong>${localP2Name}</strong> بـ <strong>${p1Stats.pass}</strong> نقطة لكل منهما!`;
+            advice.textContent = 'تحدٍ متكافئ! ادرسا معاً للبكلوريا وحاولا حسم النتيجة في جولة جديدة.';
+        }
+    } else {
+        const p1Display = isHost ? myName : opponentName;
+        const p2Display = isHost ? opponentName : myName;
+        const myHits = isHost ? p1Stats.pass : p2Stats.pass;
+        const bacInfo = computeHitBasedBacSuccess(myHits);
+        document.getElementById('result-mode-tag').textContent = `تحدي صديقين (أونلاين) - ${LEVELS[currentLevelKey].name}`;
+        document.getElementById('result-heading').textContent = 'نتيجة التحدي الأونلاين';
+        speedBox.innerHTML = `🎓 نسبة نجاحك في البكلوريا: <strong>${bacInfo.bacPercent}%</strong> (${myHits} من 5 إصابات)`;
+        speedBox.classList.remove('hidden');
+
+        if (p1Stats.pass > p2Stats.pass) {
+            const iWon = isHost;
+            badge.textContent = (iWon && bacInfo.isStrongHit) ? 'رح تنجح 🎓' : `الفائز: ${p1Display} 🏆`;
+            badge.className = 'result-badge res-pass';
+            details.innerHTML = `<strong>${p1Display}:</strong> ${p1Stats.pass} ناجح | <strong>${p2Display}:</strong> ${p2Stats.pass} ناجح`;
+            advice.textContent = `يا ${p2Display}، صديقك ${p1Display} تفوق عليك! روح راجع دروسك وتحداه من جديد!`;
+        } else if (p2Stats.pass > p1Stats.pass) {
+            const iWon = !isHost;
+            badge.textContent = (iWon && bacInfo.isStrongHit) ? 'رح تنجح 🎓' : `الفائز: ${p2Display} 🏆`;
+            badge.className = 'result-badge res-pass';
+            details.innerHTML = `<strong>${p2Display}:</strong> ${p2Stats.pass} ناجح | <strong>${p1Display}:</strong> ${p1Stats.pass} ناجح`;
+            advice.textContent = `يا ${p1Display}، صديقك ${p2Display} تفوق عليك! روح راجع دروسك وتحداه من جديد!`;
+        } else {
+            badge.textContent = 'تعادل دراسي 🤝';
+            badge.className = 'result-badge res-pass';
+            details.innerHTML = `تعادل الفريقان بـ <strong>${p1Stats.pass} نقاط نجاح</strong> لكل طالب!`;
+            advice.textContent = 'أداء متقارب! ادرسا معاً وحاولا حسم الفوز في جولة قادمة.';
+        }
+    }
+
+    modal.classList.remove('hidden');
+}
+
+// ==========================================
+// ENVIRONMENT 1: INDOOR AURORA HALL (WHEEL MODE)
+// ==========================================
+function drawIndoorAuroraArena(time) {
+    const horizonY = height * 0.56;
+    const backWallW = width * 0.36;
+    const backWallH = height * 0.16;
+    const backLeft = (width - backWallW) * 0.5;
+    const backRight = backLeft + backWallW;
+    const backTop = horizonY - backWallH;
+    const backBottom = horizonY;
+
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, backTop + 20);
+    skyGrad.addColorStop(0, '#040b1a');
+    skyGrad.addColorStop(0.5, '#0b2545');
+    skyGrad.addColorStop(1, '#134e5e');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, backTop + 30);
+
+    ctx.save();
+    for (let layer = 0; layer < 3; layer++) {
+        const waveShift = Math.sin(time * 0.001 + layer * 1.8) * 35;
+        const auroraGrad = ctx.createLinearGradient(0, 40 + layer * 25, 0, backTop + 10);
+        auroraGrad.addColorStop(0, 'rgba(52, 211, 153, 0)');
+        auroraGrad.addColorStop(0.45, layer === 1 ? 'rgba(45, 212, 191, 0.35)' : 'rgba(52, 211, 153, 0.28)');
+        auroraGrad.addColorStop(0.8, 'rgba(129, 140, 248, 0.22)');
+        auroraGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+
+        ctx.fillStyle = auroraGrad;
+        ctx.beginPath();
+        ctx.moveTo(0, backTop + 10);
+        for (let x = 0; x <= width; x += 30) {
+            const y = 75 + layer * 22 + Math.sin(x * 0.015 + time * 0.0015 + layer) * 28 + waveShift * 0.3;
+            ctx.lineTo(x, y);
+        }
+        ctx.lineTo(width, backTop + 10);
+        ctx.closePath();
+        ctx.fill();
+    }
+    ctx.restore();
+
+    const woodPat = ctx.createPattern(woodWallPatternCanvas, 'repeat');
+    ctx.fillStyle = woodPat;
+    ctx.beginPath();
+    ctx.moveTo(0, height * 0.14);
+    ctx.lineTo(backLeft, backTop);
+    ctx.lineTo(backLeft, backBottom);
+    ctx.lineTo(0, height * 0.66);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(10, 15, 25, 0.58)';
+    ctx.fill();
+
+    ctx.fillStyle = woodPat;
+    ctx.beginPath();
+    ctx.moveTo(width, height * 0.14);
+    ctx.lineTo(backRight, backTop);
+    ctx.lineTo(backRight, backBottom);
+    ctx.lineTo(width, height * 0.66);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(10, 15, 25, 0.58)';
+    ctx.fill();
+
+    ctx.fillStyle = '#1e242b';
+    ctx.fillRect(backLeft, backTop, backWallW, backWallH);
+
+    ctx.save();
+    const carpetPat = ctx.createPattern(carpetPatternCanvas, 'repeat');
+    ctx.fillStyle = carpetPat;
+    ctx.beginPath();
+    ctx.moveTo(backLeft, backBottom);
+    ctx.lineTo(backRight, backBottom);
+    ctx.lineTo(width, height * 0.66);
+    ctx.lineTo(width, height);
+    ctx.lineTo(0, height);
+    ctx.lineTo(0, height * 0.66);
+    ctx.closePath();
+    ctx.fill();
+
+    const floorLight = ctx.createRadialGradient(width * 0.5, horizonY + 45, 15, width * 0.5, height * 0.75, width * 0.75);
+    floorLight.addColorStop(0, 'rgba(186, 230, 253, 0.25)');
+    floorLight.addColorStop(1, 'rgba(5, 8, 15, 0.68)');
+    ctx.fillStyle = floorLight;
+    ctx.fill();
+    ctx.restore();
+}
+
+// ==========================================
+// ENVIRONMENT 2: OUTDOOR TRAINING RANGE (MATCHING IMAGE 1000810286 FOR DUMMY MODE)
+// ==========================================
+function drawOutdoorTrainingRange() {
+    const horizonY = height * 0.53;
+
+    // 1. Realistic Daylight Overcast Training Sky
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+    skyGrad.addColorStop(0, '#8baac6');
+    skyGrad.addColorStop(0.55, '#c5d7e6');
+    skyGrad.addColorStop(1, '#e6dec8');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, horizonY);
+
+    // Soft clouds
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+    ctx.beginPath();
+    ctx.ellipse(width * 0.3, horizonY * 0.42, 110, 24, 0, 0, Math.PI * 2);
+    ctx.ellipse(width * 0.72, horizonY * 0.35, 130, 28, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Distant Hazy Desert Mountains
+    const mtnGrad = ctx.createLinearGradient(0, horizonY - 90, 0, horizonY);
+    mtnGrad.addColorStop(0, '#9c9388');
+    mtnGrad.addColorStop(1, '#cbbba6');
+    ctx.fillStyle = mtnGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, horizonY);
+    ctx.lineTo(0, horizonY - 45);
+    ctx.lineTo(width * 0.22, horizonY - 72);
+    ctx.lineTo(width * 0.48, horizonY - 38);
+    ctx.lineTo(width * 0.74, horizonY - 65);
+    ctx.lineTo(width, horizonY - 40);
+    ctx.lineTo(width, horizonY);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3. Water Tower on Right & Watchtower on Left (from reference image 1000810286!)
+    drawWaterTower(width * 0.76, horizonY - 12);
+    drawWatchtower(width * 0.08, horizonY - 8);
+
+    // 4. Back Concrete Barrier Wall & Sandbags
+    ctx.fillStyle = '#a8967e';
+    ctx.fillRect(0, horizonY - 26, width, 26);
+    ctx.fillStyle = '#8a7963';
+    ctx.fillRect(0, horizonY - 28, width, 4);
+
+    // Stacked Sandbags along the back wall
+    ctx.fillStyle = '#b59e7a';
+    ctx.strokeStyle = '#7c6a4e';
+    ctx.lineWidth = 1;
+    for (let sx = 10; sx < width - 10; sx += 24) {
+        roundRect(ctx, sx, horizonY - 14, 22, 8, 3, true);
+        ctx.stroke();
+        roundRect(ctx, sx + 6, horizonY - 21, 22, 8, 3, true);
+        ctx.stroke();
+    }
+
+    // 5. Sandy Range Floor with Perspective Lanes
+    ctx.save();
+    const groundPat = ctx.createPattern(sandGroundPatternCanvas, 'repeat');
+    ctx.fillStyle = groundPat;
+    ctx.fillRect(0, horizonY, width, height - horizonY);
+
+    const groundShade = ctx.createLinearGradient(0, horizonY, 0, height);
+    groundShade.addColorStop(0, 'rgba(235, 220, 195, 0.35)');
+    groundShade.addColorStop(1, 'rgba(95, 78, 56, 0.45)');
+    ctx.fillStyle = groundShade;
+    ctx.fillRect(0, horizonY, width, height - horizonY);
+
+    // Perspective Range Lane Lines
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(width * 0.42, horizonY);
+    ctx.lineTo(width * 0.15, height);
+    ctx.moveTo(width * 0.58, horizonY);
+    ctx.lineTo(width * 0.85, height);
+    ctx.stroke();
+    ctx.restore();
+}
+
+function drawWaterTower(x, baseY) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    // Steel Legs
+    ctx.strokeStyle = '#5c5852';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-24, 0); ctx.lineTo(-14, -75);
+    ctx.moveTo(24, 0); ctx.lineTo(14, -75);
+    ctx.moveTo(-10, 0); ctx.lineTo(-6, -75);
+    ctx.moveTo(10, 0); ctx.lineTo(6, -75);
+    // Cross bracing
+    ctx.moveTo(-20, -25); ctx.lineTo(18, -50);
+    ctx.moveTo(20, -25); ctx.lineTo(-18, -50);
+    ctx.stroke();
+
+    // Tank Body
+    const tankGrad = ctx.createLinearGradient(-26, -110, 26, -75);
+    tankGrad.addColorStop(0, '#dcd6cc');
+    tankGrad.addColorStop(0.6, '#9e978e');
+    tankGrad.addColorStop(1, '#6e685f');
+    ctx.fillStyle = tankGrad;
+    ctx.fillRect(-25, -108, 50, 34);
+
+    // Conical Roof
+    ctx.beginPath();
+    ctx.moveTo(-28, -108);
+    ctx.lineTo(0, -122);
+    ctx.lineTo(28, -108);
+    ctx.closePath();
+    ctx.fillStyle = '#7a736a';
+    ctx.fill();
+    ctx.restore();
+}
+
+function drawWatchtower(x, baseY) {
+    ctx.save();
+    ctx.translate(x, baseY);
+    ctx.fillStyle = '#6e6354';
+    ctx.fillRect(-12, -45, 4, 45);
+    ctx.fillRect(8, -45, 4, 45);
+    ctx.fillStyle = '#8c7e6a';
+    ctx.fillRect(-16, -68, 32, 24);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(-12, -62, 24, 10);
+    ctx.fillStyle = '#52493d';
+    ctx.fillRect(-20, -73, 40, 5);
+    ctx.restore();
+}
+
+// ==========================================
+// SINGLE SHOOTING RANGE DUMMY (MATCHING IMAGE 1000810286)
+// ==========================================
+function drawSingleRangeDummy() {
+    ctx.save();
+    ctx.translate(dummy.x, dummy.y);
+    ctx.scale(dummy.scale, dummy.scale);
+
+    // Ground Shadow
+    ctx.fillStyle = 'rgba(40, 30, 18, 0.38)';
+    ctx.beginPath();
+    ctx.ellipse(0, 48, 28, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dark Metal Stand Base
+    ctx.fillStyle = '#2d333b';
+    ctx.fillRect(-16, 36, 32, 12);
+    ctx.fillStyle = '#1e2228';
+    ctx.fillRect(-20, 44, 40, 5);
+
+    // Cardboard/Wood Silhouette Body (Cream Color like reference image)
+    ctx.fillStyle = dummy.hitFlash > 0 ? '#bbf7d0' : '#f3ead8';
+    ctx.strokeStyle = '#786c5a';
+    ctx.lineWidth = 2;
+
+    // Torso
+    roundRect(ctx, -23, -32, 46, 70, 8, true);
+    ctx.stroke();
+
+    // Head Silhouette
+    roundRect(ctx, -12, -55, 24, 24, 9, true);
+    ctx.stroke();
+
+    // Red Bullseye Dot on Head
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(0, -44, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Scoring Oval Rings on Torso (matching reference image!)
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 3, 15, 24, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.ellipse(0, 3, 8, 13, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Label "ناجح" on dummy chest
+    ctx.fillStyle = '#15803d';
+    ctx.font = '900 10px Cairo';
+    ctx.textAlign = 'center';
+    ctx.fillText('ناجح', 0, -18);
+
+    // Stuck Arrows on Dummy
+    dummy.stuckLocal.forEach(s => {
+        ctx.save();
+        ctx.translate(s.rx, s.ry);
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(14, 18);
+        ctx.stroke();
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.arc(14, 18, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    ctx.restore();
+}
+
+// ==========================================
+// DARTBOARD WHEEL (4 ناجح & 4 راسب)
+// ==========================================
+function drawDartboardWheel() {
+    ctx.save();
+    ctx.translate(wheel.x, wheel.y);
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(0, wheel.radius + 16, wheel.radius + 12, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(-4, 0, 8, wheel.radius + 12);
+    ctx.save();
+    ctx.rotate(0.18);
+    ctx.fillRect(-wheel.radius + 12, 10, 9, wheel.radius + 10);
+    ctx.restore();
+    ctx.save();
+    ctx.rotate(-0.18);
+    ctx.fillRect(wheel.radius - 21, 10, 9, wheel.radius + 10);
+    ctx.restore();
+
+    ctx.save();
+    ctx.rotate(wheel.angle);
+
+    const R = wheel.radius;
+    const outerNumberRingR = R * 0.82;
+    const doubleRingInnerR = R * 0.74;
+    const trebleRingOuterR = R * 0.52;
+    const trebleRingInnerR = R * 0.44;
+    const outerBullR = R * 0.14;
+    const innerBullR = R * 0.07;
+
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#facc15';
+    ctx.stroke();
+
+    const slices = 8;
+    const sliceArc = (Math.PI * 2) / slices;
+
+    for (let i = 0; i < slices; i++) {
+        const startA = i * sliceArc;
+        const endA = startA + sliceArc;
+        const isPass = (i % 2 === 0);
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, outerNumberRingR, startA, endA);
+        ctx.closePath();
+        ctx.fillStyle = isPass ? '#181c20' : '#f5f0e1';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, outerNumberRingR, startA, endA);
+        ctx.arc(0, 0, doubleRingInnerR, endA, startA, true);
+        ctx.closePath();
+        ctx.fillStyle = isPass ? '#16a34a' : '#dc2626';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, trebleRingOuterR, startA, endA);
+        ctx.arc(0, 0, trebleRingInnerR, endA, startA, true);
+        ctx.closePath();
+        ctx.fillStyle = isPass ? '#16a34a' : '#dc2626';
+        ctx.fill();
+
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(startA) * outerNumberRingR, Math.sin(startA) * outerNumberRingR);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.rotate(startA + sliceArc / 2);
+        ctx.fillStyle = isPass ? '#4ade80' : '#f87171';
+        ctx.font = '900 10.5px Cairo';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(isPass ? 'ناجح' : 'راسب', (R + outerNumberRingR) * 0.5, 0);
+        ctx.restore();
+    }
+
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.1;
+    [outerNumberRingR, doubleRingInnerR, trebleRingOuterR, trebleRingInnerR].forEach(rad => {
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
+        ctx.stroke();
+    });
+
+    ctx.beginPath();
+    ctx.arc(0, 0, outerBullR, 0, Math.PI * 2);
+    ctx.fillStyle = '#16a34a';
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, innerBullR, 0, Math.PI * 2);
+    ctx.fillStyle = '#dc2626';
+    ctx.fill();
+    ctx.stroke();
+
+    stuckArrows.forEach(arr => {
+        const ax = Math.cos(arr.localAngle) * arr.localDist;
+        const ay = Math.sin(arr.localAngle) * arr.localDist;
+
+        ctx.save();
+        ctx.translate(ax, ay);
+
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(15, 19);
+        ctx.stroke();
+
+        ctx.fillStyle = arr.type === 'pass' ? '#38bdf8' : '#f87171';
+        ctx.beginPath();
+        ctx.ellipse(15, 19, 5, 2.5, Math.PI / 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    ctx.restore();
+
+    ctx.fillStyle = '#facc15';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -R - 4);
+    ctx.lineTo(-7, -R - 16);
+    ctx.lineTo(7, -R - 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+// ==========================================
+// REALISTIC WOODEN BOW & HAND (MATCHING IMAGE 1000810286)
+// ==========================================
+function drawFirstPersonWoodenBow(time) {
+    if (!canPlayerShoot()) return;
+
+    const breatheY = Math.sin(time * 0.004) * 2.5;
+    const aimOffsetX = isDragging ? (crosshair.x - width * 0.5) * 0.32 : 0;
+    const aimOffsetY = isDragging ? (crosshair.y - height * 0.48) * 0.22 : 0;
+    const pullBack = isDragging ? 22 : 0;
+
+    ctx.save();
+    ctx.translate(width * 0.34 + aimOffsetX, height - 115 + breatheY + aimOffsetY);
+
+    // 1. Diagonal Polished Wooden Bow Limb (extending up-right like image 1000810286!)
+    const woodGrad = ctx.createLinearGradient(-20, 40, 240, -160);
+    woodGrad.addColorStop(0, '#3e1f0d');
+    woodGrad.addColorStop(0.5, '#6e3818');
+    woodGrad.addColorStop(1, '#2b1407');
+
+    ctx.strokeStyle = woodGrad;
+    ctx.lineWidth = 15;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-65, 85);
+    ctx.quadraticCurveTo(60, -15, 235 - pullBack * 0.3, -155 + pullBack * 0.2);
+    ctx.stroke();
+
+    // Subtle wood grain highlight along limb
+    ctx.strokeStyle = 'rgba(217, 145, 82, 0.35)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-50, 72);
+    ctx.quadraticCurveTo(60, -18, 225 - pullBack * 0.3, -150 + pullBack * 0.2);
+    ctx.stroke();
+
+    // Dark Leather Bow Grip Collar
+    ctx.save();
+    ctx.translate(22, 12);
+    ctx.rotate(-0.68);
+    ctx.fillStyle = '#291512';
+    roundRect(ctx, -18, -11, 36, 22, 5, true);
+    ctx.restore();
+
+    // 2. Tense Bowstring
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(235 - pullBack * 0.3, -155 + pullBack * 0.2);
+    ctx.lineTo(130 - pullBack * 0.8, 35 + pullBack * 0.7);
+    ctx.lineTo(-65, 85);
+    ctx.stroke();
+
+    // 3. Left Forearm & Realistic Hand Gripping Bow (bottom-left like image!)
+    const armGrad = ctx.createLinearGradient(-150, 140, 10, 10);
+    armGrad.addColorStop(0, '#c27849');
+    armGrad.addColorStop(0.6, '#eab38f');
+    armGrad.addColorStop(1, '#f7cbb0');
+    ctx.fillStyle = armGrad;
+    ctx.beginPath();
+    ctx.moveTo(-165, 130);
+    ctx.lineTo(-10, 15);
+    ctx.lineTo(18, 42);
+    ctx.lineTo(-110, 175);
+    ctx.closePath();
+    ctx.fill();
+
+    // Curled Fingers Wrapping Around Bow Handle
+    ctx.fillStyle = '#f5c3a6';
+    ctx.strokeStyle = '#9c5a36';
+    ctx.lineWidth = 1.5;
+    for (let f = 0; f < 4; f++) {
+        ctx.beginPath();
+        ctx.ellipse(8 + f * 5, 22 + f * 6, 13, 6.5, -0.65, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    }
+    // Thumb resting along bow
+    ctx.beginPath();
+    ctx.ellipse(14, 6, 17, 6.5, -0.65, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+// ==========================================
+// SNIPER / ARCHERY TELESCOPIC SCOPE OVERLAY (MATCHING IMAGE 1000810286)
+// ==========================================
+function drawScopeCrosshairOverlay() {
+    if (!crosshair.visible) return;
+    const { x, y } = crosshair;
+
+    ctx.save();
+
+    // 1. Subtle Scope Vignette Darkening Around Edges (like looking through a scope!)
+    const vig = ctx.createRadialGradient(x, y, width * 0.28, x, y, width * 0.68);
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vig.addColorStop(0.75, 'rgba(10, 15, 22, 0.35)');
+    vig.addColorStop(1, 'rgba(5, 8, 12, 0.78)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, width, height);
+
+    // 2. Thin Mil-Dot Crosshair Lines Across Screen
+    ctx.strokeStyle = 'rgba(20, 25, 30, 0.78)';
+    ctx.lineWidth = 1.4;
+
+    // Horizontal & Vertical main hairlines
+    ctx.beginPath();
+    ctx.moveTo(0, y); ctx.lineTo(width, y);
+    ctx.moveTo(x, 0); ctx.lineTo(x, height);
+    ctx.stroke();
+
+    // Mil-Dot Tick Marks along axes
+    const step = 18;
+    for (let i = -6; i <= 6; i++) {
+        if (i === 0) continue;
+        // Horizontal ticks
+        ctx.beginPath();
+        ctx.moveTo(x + i * step, y - 4);
+        ctx.lineTo(x + i * step, y + 4);
+        ctx.stroke();
+
+        // Vertical ticks
+        ctx.beginPath();
+        ctx.moveTo(x - 4, y + i * step);
+        ctx.lineTo(x + 4, y + i * step);
+        ctx.stroke();
+    }
+
+    // 3. Small Red Precision Aiming Dot & Ring in Center
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(x, y, 10, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(x, y, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4. Smart Wind-Drift Impact Guide (helps observant players read wind & time their shot)
+    const driftX = wind * 15;
+    if (Math.abs(driftX) > 1) {
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + driftX, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(x + driftX, y, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    ctx.restore();
+}
+
+function drawActiveArrow() {
+    if (!activeArrow) return;
+    const p = activeArrow.progress;
+    const arcHeight = Math.sin(p * Math.PI) * 85;
+    const curX = activeArrow.startX + (activeArrow.targetX - activeArrow.startX) * p;
+    const curY = activeArrow.startY + (activeArrow.targetY - activeArrow.startY) * p - arcHeight;
+    const scale = 1.35 - p * 0.88;
+
+    ctx.save();
+    ctx.translate(curX, curY);
+    ctx.scale(scale, scale);
+
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, 35);
+    ctx.lineTo(0, -25);
+    ctx.stroke();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.moveTo(0, -38);
+    ctx.lineTo(-7, -20);
+    ctx.lineTo(7, -20);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(-5, 22, 10, 14);
+    ctx.restore();
+}
+
+function drawFloatingTexts() {
+    floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = ft.alpha;
+        ctx.font = '900 22px Cairo';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    });
+}
+
+function roundRect(ctx, x, y, w, h, r, fill) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    if (fill) ctx.fill();
+}
+
+function update() {
+    const cfg = LEVELS[currentLevelKey];
+    wheel.baseX = width * 0.5;
+    wheel.baseY = height * 0.46;
+
+    wheel.angle += cfg.rotSpeed;
+    wheel.movePhase += cfg.moveSpeedX;
+    wheel.x = wheel.baseX + Math.sin(wheel.movePhase) * cfg.moveAmpX;
+    wheel.y = wheel.baseY;
+
+    // Single Dummy Movement
+    dummy.phase += dummy.speed;
+    dummy.x = dummy.baseX + Math.sin(dummy.phase) * dummy.amp;
+    if (dummy.hitFlash > 0) dummy.hitFlash = Math.max(0, dummy.hitFlash - 0.04);
+
+    // Smooth Telescopic Zoom Interpolation when aiming
+    const targetZoom = isDragging ? 1.28 : 1.0;
+    zoomFactor += (targetZoom - zoomFactor) * 0.14;
+
+    if (gameState === 'FLYING' && activeArrow) {
+        activeArrow.progress += activeArrow.speed;
+        if (activeArrow.progress >= 1) {
+            const hitX = activeArrow.targetX;
+            const hitY = activeArrow.targetY;
+            const nextW = activeArrow.nextWind;
+            activeArrow = null;
+            evaluateHit(hitX, hitY, nextW);
+        }
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        floatingTexts[i].y += floatingTexts[i].vy;
+        floatingTexts[i].alpha -= 0.016;
+        if (floatingTexts[i].alpha <= 0) floatingTexts.splice(i, 1);
+    }
+}
+
+function render(time) {
+    ctx.clearRect(0, 0, width, height);
+
+    // Apply Smooth Scope Zoom centered on Crosshair when pulling the bow
+    ctx.save();
+    if (zoomFactor > 1.005) {
+        const focusX = crosshair.visible ? crosshair.x : width * 0.5;
+        const focusY = crosshair.visible ? crosshair.y : height * 0.48;
+        ctx.translate(focusX, focusY);
+        ctx.scale(zoomFactor, zoomFactor);
+        ctx.translate(-focusX, -focusY);
+    }
+
+    if (gameType === 'wheel') {
+        drawIndoorAuroraArena(time || 0);
+        drawDartboardWheel();
+    } else {
+        drawOutdoorTrainingRange();
+        drawSingleRangeDummy();
+    }
+
+    drawActiveArrow();
+    ctx.restore();
+
+    // Draw First-Person Wooden Bow & Scope Crosshair Overlay in screen space
+    drawFirstPersonWoodenBow(time || 0);
+    drawScopeCrosshairOverlay();
+    drawFloatingTexts();
+}
+
+function loop(time) {
+    update();
+    render(time);
+    requestAnimationFrame(loop);
+}
+
+checkUrlInvite();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
